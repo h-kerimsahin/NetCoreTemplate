@@ -5,10 +5,13 @@
   "identity": "KrmShn.NetCoreBackend.Solution",
   "name": "KrmShn Net Core Backend Solution Template",
   "shortName": "krmbackend",
-  "description": "Production-ready .NET 11 Clean Architecture solution template for dotnet new and Visual Studio. Includes Domain, Application, Infrastructure and Api projects with configurable appsettings, JWT secret, file storage provider, health checks, OpenTelemetry and optional sample V2 endpoint.",
+  "description": "Production-ready .NET 11 Clean Architecture solution template for dotnet new and Visual Studio. Includes Domain, Application, Infrastructure and Api projects with configurable appsettings, file storage provider, health checks, OpenTelemetry and optional sample V2 endpoint.",
   "defaultName": "KrmShnBackend",
   "sourceName": "NetCoreTemplate",
   "preferNameDirectory": true,
+  "forms": {
+    "jsonBackslash": {"identifier": "replace", "pattern": "\\\\", "replacement": "\\\\"}
+  },
   "symbols": {
     "connectionString": {
       "type": "parameter",
@@ -16,15 +19,8 @@
       "displayName": "Veritabani baglanti dizesi (appsettings.json)",
       "description": "Olusturulan proje icin varsayilan DefaultConnection degeri.",
       "defaultValue": "Server=(localdb)\\MSSQLLocalDB;Database=NetCoreTemplate;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true",
-      "replaces": "__CONNECTION_STRING__"
-    },
-    "jwtSecret": {
-      "type": "parameter",
-      "datatype": "text",
-      "displayName": "JWT imzalama anahtari",
-      "description": "Development icin kullanilacak JWT secret degeri. Production'da secret store kullanin.",
-      "defaultValue": "CHANGE_ME_DEV_ONLY_7f3a9c1e5b8d2f4a6c0e8b1d3f5a7c9e2b4d6f8a0c1e3b5d7f9a1c3e5",
-      "replaces": "__JWT_SECRET__"
+      "replaces": "__CONNECTION_STRING__",
+      "forms": { "global": [ "jsonBackslash" ] }
     },
     "fileStorageProvider": {
       "type": "parameter",

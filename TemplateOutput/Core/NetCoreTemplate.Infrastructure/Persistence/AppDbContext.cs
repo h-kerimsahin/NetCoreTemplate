@@ -12,6 +12,17 @@ namespace NetCoreTemplate.Infrastructure.Persistence;
 
 public class AppDbContext : DbContext, IAppDbContext
 {
+    private const string Redacted = "[REDACTED]";
+
+    /// <summary>Değişikliği kaydedilen ama değeri denetim/aktivite kayıtlarına yazılmayan alanlar.</summary>
+    private static readonly HashSet<(Type Entity, string Property)> SensitiveProperties =
+    [
+        (typeof(AppUser), nameof(AppUser.PasswordHash)),
+        (typeof(AppUser), nameof(AppUser.SecurityStamp)),
+        (typeof(AppUserRefreshToken), nameof(AppUserRefreshToken.Token)),
+        (typeof(BackgroundJobLog), nameof(BackgroundJobLog.Payload))
+    ];
+
     private readonly IHttpContextAccessor _httpContextAccessor;
     private bool _auditProcessed;
 
@@ -109,7 +120,7 @@ public class AppDbContext : DbContext, IAppDbContext
                 {
                     if (prop.IsModified && !Equals(prop.OriginalValue, prop.CurrentValue))
                     {
-                        changes[prop.Metadata.Name] = new { Original = prop.OriginalValue, Current = prop.CurrentValue };
+                        changes[prop.Metadata.Name] = new { Original = Mask(type, prop, prop.OriginalValue), Current = Mask(type, prop, prop.CurrentValue) };
                     }
                 }
                 description = changes.Count > 0 ? $"Updated {entityName}: " + JsonSerializer.Serialize(changes) : $"Updated {entityName}";
@@ -167,7 +178,7 @@ public class AppDbContext : DbContext, IAppDbContext
                         entityId,
                         prop.Metadata.Name,
                         null,
-                        prop.CurrentValue?.ToString(),
+                        Mask(type, prop, prop.CurrentValue)?.ToString(),
                         currentUserId,
                         entityState));
                 }
@@ -182,8 +193,8 @@ public class AppDbContext : DbContext, IAppDbContext
                             entityName,
                             entityId,
                             prop.Metadata.Name,
-                            prop.OriginalValue?.ToString(),
-                            prop.CurrentValue?.ToString(),
+                            Mask(type, prop, prop.OriginalValue)?.ToString(),
+                            Mask(type, prop, prop.CurrentValue)?.ToString(),
                             currentUserId,
                             entityState));
                     }
@@ -198,7 +209,7 @@ public class AppDbContext : DbContext, IAppDbContext
                         entityName,
                         entityId,
                         prop.Metadata.Name,
-                        prop.OriginalValue?.ToString(),
+                        Mask(type, prop, prop.OriginalValue)?.ToString(),
                         null,
                         currentUserId,
                         entityState));
@@ -208,6 +219,9 @@ public class AppDbContext : DbContext, IAppDbContext
 
         if (auditEntries.Count > 0) AddRange(auditEntries);
     }
+
+    private static object? Mask(Type entityType, PropertyEntry property, object? value) =>
+        value != null && SensitiveProperties.Contains((entityType, property.Metadata.Name)) ? Redacted : value;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

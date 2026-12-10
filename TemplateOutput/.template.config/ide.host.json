@@ -10,13 +10,6 @@
       "isVisible": true
     },
     {
-      "id": "jwtSecret",
-      "name": {
-        "text": "JWT imzalama anahtari"
-      },
-      "isVisible": true
-    },
-    {
       "id": "fileStorageProvider",
       "name": {
         "text": "Dosya depolama saglayicisi"

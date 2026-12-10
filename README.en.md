@@ -34,9 +34,15 @@ dotnet new list krmbackend
 dotnet new krmbackend -n MyShop
 ```
 
+**JWT key:** The template ships without a default key, and the app will not start until you set one. Run this once after creating the project:
+
+```bash
+dotnet user-secrets set "JwtSettings:SecretKey" "$(openssl rand -base64 64 | tr -d '\n')" --project MyShop/Presentation/MyShop.Api
+```
+
 > The template replaces the `NetCoreTemplate` name in the source tree with your project name: folder names, namespaces, `.slnx` and `ProjectReference` paths included.
 > It also appears in Visual Studio 2022 (16.10+) **Create a new project** screen → search: **`KrmShn`**.
-> In the **Additional information** screen, you can configure the connection string, JWT secret, file storage provider, health check options and OpenTelemetry settings.
+> In the **Additional information** screen, you can configure the connection string, file storage provider, health check options and OpenTelemetry settings.
 
 ***
 
