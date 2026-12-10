@@ -61,6 +61,9 @@ public class AppUser : BaseEntity
 
     public void RecordFailedLogin(int maxFailedAttempts = 5, int lockoutMinutes = 15)
     {
+        // Süresi dolmuş bir kilitten sonra sayaç baştan başlar.
+        if (LockoutEndDate.HasValue && !IsLockedOut) Unlock();
+
         AccessFailedCount++;
         if (AccessFailedCount >= maxFailedAttempts)
         {

@@ -19,7 +19,7 @@ public class LocalFileStorageService : IFileStorageService
         _webRootPath = Path.Combine(Directory.GetCurrentDirectory(), _settings.LocalRootPath);
     }
 
-    public async Task<string> UploadFileAsync(string fileName, string containerName, Stream content, CancellationToken cancellationToken = default)
+    public async Task<string> UploadFileAsync(string fileName, string containerName, Stream content, CancellationToken cancellationToken = default, Guid? ownerId = null)
     {
         fileName = Path.GetFileName(fileName);
         containerName = (containerName ?? string.Empty).Trim();
@@ -35,7 +35,7 @@ public class LocalFileStorageService : IFileStorageService
             Directory.CreateDirectory(absoluteDir);
 
         var extension = Path.GetExtension(fileName);
-        var safeFileName = Guid.NewGuid().ToString("N") + extension;
+        var safeFileName = StoredFileName.Create(extension, ownerId);
         var fullPath = Path.Combine(absoluteDir, safeFileName);
 
         await using (var fs = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, true))

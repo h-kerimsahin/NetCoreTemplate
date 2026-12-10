@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Query;
 using Microsoft.EntityFrameworkCore;
@@ -23,9 +24,15 @@ public class UserProfileEndpoints : IEndpoint
             .WithTags("UserProfiles")
             .RequireAuthorization();
 
-        group.MapGet("{id:guid}", async ([FromRoute] Guid id, [FromServices] ISender sender) =>
+        group.MapGet("{id:guid}", async ([FromRoute] Guid id, [FromServices] ISender sender, ClaimsPrincipal user) =>
         {
             var response = await sender.Send(new GetUserProfileByIdQuery(id));
+            var userId = Guid.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            if (!user.IsInRole("Admin") && !user.IsInRole("SuperAdmin") && response.Data?.AppUserId != userId)
+            {
+                var forbidden = ApiResponse.Fail(StatusCodes.Status403Forbidden, "Bu profili görüntüleme yetkiniz yok.");
+                return Results.Json(forbidden, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }, statusCode: forbidden.StatusCode);
+            }
             return Results.Json(response, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }, statusCode: response.StatusCode);
         }).WithName("GetUserProfileById");
 
@@ -36,7 +43,8 @@ public class UserProfileEndpoints : IEndpoint
             var items = await query.Skip((page - 1) * size).Take(size).ToListAsync();
             var paged = ApiResponse.Paged(items, page, size, totalCount);
             return Results.Json(paged, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }, statusCode: paged.StatusCode);
-        }).WithName("GetAllUserProfilesPaged");
+        }).WithName("GetAllUserProfilesPaged")
+          .RequireAuthorization(new AuthorizeAttribute { Roles = "Admin,SuperAdmin" });
 
         group.MapPut("mine", async ([FromBody] UpdateUserProfileRequestDto req, [FromServices] ISender sender, ClaimsPrincipal user, HttpContext ctx) =>
         {

@@ -1,6 +1,5 @@
 using MediatR;
 using Microsoft.Extensions.Logging;
-using System.Text.Json;
 
 namespace NetCoreTemplate.Application.Behaviors;
 
@@ -13,7 +12,8 @@ public class LoggingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, 
         var requestName = typeof(TRequest).Name;
         try
         {
-            _logger.LogInformation("Handling {RequestName} with request: {Request}", requestName, JsonSerializer.Serialize(request));
+            // İstek gövdesi loglanmaz: parola, doğrulama kodu ve token taşıyabilir, loglar veritabanına yazılır.
+            _logger.LogInformation("Handling {RequestName}", requestName);
             var response = await next();
             _logger.LogInformation("Handled {RequestName} successfully", requestName);
             return response;

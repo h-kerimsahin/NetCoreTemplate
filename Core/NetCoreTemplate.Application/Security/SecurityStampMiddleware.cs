@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
 using NetCoreTemplate.Application.DTOs.Common;
@@ -20,7 +21,8 @@ public class SecurityStampMiddleware
 
     public async Task InvokeAsync(HttpContext ctx, IUnitOfWork uow)
     {
-        if (ctx.User.Identity?.IsAuthenticated != true)
+        // Anonim uçlar (giriş, şifre sıfırlama) istemcinin eski token'ı yüzünden kapanmamalı.
+        if (ctx.User.Identity?.IsAuthenticated != true || ctx.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() != null)
         {
             await _next(ctx);
             return;
@@ -43,7 +45,8 @@ public class SecurityStampMiddleware
             {
                 var cacheOptions = new MemoryCacheEntryOptions
                 {
-                    SlidingExpiration = TimeSpan.FromSeconds(30)
+                    // Kayan süre olsaydı sürekli istek atan eski bir token önbelleği canlı tutardı.
+                    AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30)
                 };
                 _cache.Set(cacheKey, cachedStamp, cacheOptions);
             }

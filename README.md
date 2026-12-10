@@ -105,6 +105,11 @@ dotnet restore
 
 # 2. DB'yi oluştur (Migration)
 cd Presentation/NetCoreTemplate.Api
+
+# JWT imzalama anahtarı: en az 64 bayt, rastgele. Ayar dosyalarında varsayılan YOKTUR;
+# anahtar yoksa ya da zayıfsa uygulama açılmaz. Production: JwtSettings__SecretKey ortam değişkeni.
+dotnet user-secrets set "JwtSettings:SecretKey" "$(openssl rand -base64 64 | tr -d '\n')"
+
 dotnet ef database update
 
 # 3. Çalıştır
