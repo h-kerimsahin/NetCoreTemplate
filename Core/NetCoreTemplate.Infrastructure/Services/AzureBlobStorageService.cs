@@ -21,7 +21,7 @@ public class AzureBlobStorageService : IFileStorageService
         _blobServiceClient = new BlobServiceClient(_settings.AzureBlobConnectionString);
     }
 
-    public async Task<string> UploadFileAsync(string fileName, string containerName, Stream content, CancellationToken cancellationToken = default)
+    public async Task<string> UploadFileAsync(string fileName, string containerName, Stream content, CancellationToken cancellationToken = default, Guid? ownerId = null)
     {
         fileName = Path.GetFileName(fileName);
         containerName = (containerName ?? string.Empty).Trim();
@@ -34,7 +34,7 @@ public class AzureBlobStorageService : IFileStorageService
 
         var now = DateTime.UtcNow;
         var extension = Path.GetExtension(fileName);
-        var blobName = $"{now:yyyy}/{now:MM}/{now:dd}/{Guid.NewGuid():N}{extension}";
+        var blobName = $"{now:yyyy}/{now:MM}/{now:dd}/{StoredFileName.Create(extension, ownerId)}";
         var blobClient = containerClient.GetBlobClient(blobName);
 
         var options = new BlobUploadOptions

@@ -49,6 +49,8 @@ public class JwtTokenService : ITokenService
         return Convert.ToBase64String(bytes).Replace("+", "-").Replace("/", "_").Replace("=", "").Substring(0, length);
     }
 
+    public string HashToken(string rawToken) => HashHelper.Sha256(rawToken);
+
     public DateTime GetRefreshTokenExpiration() => DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
 
     public Task<bool> ValidateTokenAsync(string token)

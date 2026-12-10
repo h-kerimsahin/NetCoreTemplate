@@ -24,7 +24,7 @@ public class UploadFileCommandHandler : IRequestHandler<UploadFileCommand, ApiRe
     public async Task<ApiResponse<FileUploadResultDto>> Handle(UploadFileCommand request, CancellationToken cancellationToken)
     {
         using var stream = new MemoryStream(request.Content);
-        var fileUrl = await _fileStorageService.UploadFileAsync(request.FileName, request.ContainerName, stream, cancellationToken);
+        var fileUrl = await _fileStorageService.UploadFileAsync(request.FileName, request.ContainerName, stream, cancellationToken, request.UserId);
 
         await _activityLogger.LogAsync(request.UserId, UserActivityType.FileUploaded, $"Dosya yüklendi: {request.FileName} ({request.ContainerName})", cancellationToken: cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

@@ -49,6 +49,7 @@ public static class DependencyInjection
 
         services.Configure<JwtSettings>(configuration.GetSection("JwtSettings"));
         services.Configure<EmailSettings>(configuration.GetSection("EmailSettings"));
+        services.Configure<ClientAppSettings>(configuration.GetSection("EmailSettings"));
         services.Configure<IdempotencySettings>(configuration.GetSection("Idempotency"));
         services.Configure<LockoutSettings>(configuration.GetSection("LockoutSettings"));
         services.Configure<PasswordSettings>(configuration.GetSection("PasswordSettings"));

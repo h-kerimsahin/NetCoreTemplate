@@ -28,18 +28,31 @@ public class VerifyTwoFactorCommandHandler : IRequestHandler<VerifyTwoFactorComm
     public async Task<ApiResponse<VerifyTwoFactorResponseDto>> Handle(VerifyTwoFactorCommand request, CancellationToken cancellationToken)
     {
         var user = await _unitOfWork.AppUsers.GetByEmailOrUserNameAsync(request.EmailOrUserName, cancellationToken) ?? throw new UnauthorizedException("Invalid credentials");
-        var twoFactorToken = await _unitOfWork.AppUserRefreshTokens.GetWhere(t => t.AppUserId == user.Id && t.TokenType == TokenType.TwoFactor && !t.IsRevoked, false).FirstOrDefaultAsync(cancellationToken);
+        if (user.IsLockedOut || !user.TwoFactorEnabled)
+            throw new UnauthorizedException("Invalid credentials");
 
-        if (twoFactorToken == null || twoFactorToken.Token != request.Code || twoFactorToken.ExpiresAt < DateTime.UtcNow)
+        var twoFactorToken = await _unitOfWork.AppUserRefreshTokens.GetWhere(t => t.AppUserId == user.Id && t.TokenType == TokenType.TwoFactor && !t.IsRevoked && t.ExpiresAt > DateTime.UtcNow, false).FirstOrDefaultAsync(cancellationToken);
+        if (twoFactorToken == null)
             throw new BusinessException("Invalid or expired 2FA code");
 
+        _unitOfWork.AppUsers.Update(user);
+
+        if (!_passwordHasher.VerifyPassword(request.Code, twoFactorToken.Token))
+        {
+            user.RecordFailedLogin();
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            throw new BusinessException("Invalid or expired 2FA code");
+        }
+
+        _unitOfWork.AppUserRefreshTokens.Update(twoFactorToken);
         twoFactorToken.Revoke();
+        user.RecordSuccessfulLogin();
 
         var (accessToken, accessExpires) = _tokenService.GenerateAccessToken(user);
         var refreshRaw = _tokenService.GenerateRandomToken(64);
         var refreshExpires = _tokenService.GetRefreshTokenExpiration();
 
-        await _unitOfWork.AppUserRefreshTokens.AddAsync(new Domain.Entities.AppUserRefreshToken(user.Id, _passwordHasher.HashPassword(refreshRaw), refreshExpires, TokenType.RefreshToken, request.IpAddress), cancellationToken);
+        await _unitOfWork.AppUserRefreshTokens.AddAsync(new Domain.Entities.AppUserRefreshToken(user.Id, _tokenService.HashToken(refreshRaw), refreshExpires, TokenType.RefreshToken, request.IpAddress), cancellationToken);
         await _activityLogger.LogAsync(user.Id, UserActivityType.TwoFactorVerified, "2FA verified successfully", ipAddress: request.IpAddress, userAgent: request.UserAgent, cancellationToken: cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

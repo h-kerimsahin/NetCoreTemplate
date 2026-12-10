@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/NetCoreTemplate.Tests/NetCoreTemplate.Tests.csproj" />
+  </Folder>
   <Folder Name="/Core/">
     <Project Path="Core/NetCoreTemplate.Application/NetCoreTemplate.Application.csproj" />
     <Project Path="Core/NetCoreTemplate.Domain/NetCoreTemplate.Domain.csproj" />

@@ -1,5 +1,4 @@
 using System.Linq.Expressions;
-using System.Text.RegularExpressions;
 using FluentValidation;
 using NetCoreTemplate.Application.DTOs.Settings;
 
@@ -40,7 +39,7 @@ public abstract class StrongPasswordValidator<T> : AbstractValidator<T>
         if (passwordSettings.RequireSpecialChar)
         {
             RuleFor(passwordSelector)
-                .Matches(@"[" + Regex.Escape(passwordSettings.SpecialChars) + @"]")
+                .Must(password => password != null && password.IndexOfAny(passwordSettings.SpecialChars.ToCharArray()) >= 0)
                 .WithMessage("Şifre en az bir özel karakter içermelidir.");
         }
     }

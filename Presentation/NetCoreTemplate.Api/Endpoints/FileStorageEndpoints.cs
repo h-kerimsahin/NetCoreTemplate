@@ -29,7 +29,7 @@ public class FileStorageEndpoints : IEndpoint
 
             var userId = Guid.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
             var fileName = $"{Guid.NewGuid()}_{request.File.FileName}";
-            var result = await storageService.UploadFileAsync(fileName, request.Container, stream, ct);
+            var result = await storageService.UploadFileAsync(fileName, request.Container, stream, ct, userId);
 
             var resp = ApiResponse.Success(new { Url = result, FileName = fileName, OriginalName = request.File.FileName, Size = request.File.Length }, StatusCodes.Status201Created, "Dosya yüklendi.");
             return Results.Json(resp, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }, statusCode: resp.StatusCode);
@@ -38,8 +38,15 @@ public class FileStorageEndpoints : IEndpoint
           .Accepts<UploadFileRequest>("multipart/form-data")
           .AddEndpointFilter<IdempotencyEndpointFilter>();
 
-        group.MapDelete("delete", async ([FromQuery] string filePath, [FromServices] IFileStorageService storageService) =>
+        group.MapDelete("delete", async ([FromQuery] string filePath, ClaimsPrincipal user, [FromServices] IFileStorageService storageService) =>
         {
+            var userId = Guid.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            if (!user.IsInRole("Admin") && !user.IsInRole("SuperAdmin") && !StoredFileName.IsOwnedBy(filePath, userId))
+            {
+                var forbidden = ApiResponse.Fail(StatusCodes.Status403Forbidden, "Bu dosyayı silme yetkiniz yok.");
+                return Results.Json(forbidden, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }, statusCode: forbidden.StatusCode);
+            }
+
             var deleted = await storageService.DeleteFileAsync(filePath);
             if (!deleted)
             {
