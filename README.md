@@ -34,9 +34,15 @@ dotnet new list krmbackend
 dotnet new krmbackend -n MyShop
 ```
 
+**JWT anahtarı:** Şablon varsayılan anahtar içermez; proje, anahtar ayarlanmadan açılmaz. Oluşturduktan sonra bir kez çalıştır:
+
+```bash
+dotnet user-secrets set "JwtSettings:SecretKey" "$(openssl rand -base64 64 | tr -d '\n')" --project MyShop/Presentation/MyShop.Api
+```
+
 > Şablon, kaynak ağacındaki `NetCoreTemplate` adını verdiğin proje adıyla değiştirir: klasör adları, namespace'ler, `.slnx` ve `ProjectReference` yolları dahil.
 > Visual Studio 2022 (16.10+) **Create a new project** ekranında da görünür → arama: **`KrmShn`**.
-> **Additional information** ekranında connection string, JWT secret, file storage provider, health check ve OpenTelemetry seçenekleri düzenlenebilir.
+> **Additional information** ekranında connection string, file storage provider, health check ve OpenTelemetry seçenekleri düzenlenebilir.
 
 ***
 

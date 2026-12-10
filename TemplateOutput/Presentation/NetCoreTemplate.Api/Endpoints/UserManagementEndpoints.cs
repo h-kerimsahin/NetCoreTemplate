@@ -59,6 +59,7 @@ public class UserManagementEndpoints : IEndpoint
                 var nf = ApiResponse.Fail(StatusCodes.Status404NotFound, "Kullanıcı bulunamadı.");
                 return Results.Json(nf, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }, statusCode: nf.StatusCode);
             }
+            uow.AppUsers.Update(user);
             user.RefreshSecurityStamp();
             await uow.AppUserRefreshTokens.RevokeAllTokensForUserAsync(userId);
             await uow.SaveChangesAsync();
@@ -74,6 +75,7 @@ public class UserManagementEndpoints : IEndpoint
                 var nf = ApiResponse.Fail(StatusCodes.Status404NotFound, "Kullanıcı bulunamadı.");
                 return Results.Json(nf, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }, statusCode: nf.StatusCode);
             }
+            uow.AppUsers.Update(user);
             user.Unlock();
             await uow.SaveChangesAsync();
             var resp = ApiResponse.Success(StatusCodes.Status200OK, "Kullanıcı kilidi açıldı.");

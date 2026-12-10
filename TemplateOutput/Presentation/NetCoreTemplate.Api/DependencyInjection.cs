@@ -21,6 +21,7 @@ using NetCoreTemplate.Application;
 using NetCoreTemplate.Infrastructure;
 using NetCoreTemplate.Infrastructure.Idempotency;
 using NetCoreTemplate.Infrastructure.Logging;
+using NetCoreTemplate.Infrastructure.Security;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -132,7 +133,7 @@ public static class DependencyInjection
         builder.Services.AddEndpointsApiExplorer();
 
         var jwtSettings = config.GetSection("JwtSettings");
-        var secretKey = jwtSettings["SecretKey"] ?? throw new InvalidOperationException("JwtSettings.SecretKey is not configured");
+        var secretKey = JwtKeyValidator.EnsureStrong(jwtSettings["SecretKey"]);
 
         builder.Services.AddAuthentication(options =>
         {
@@ -185,9 +186,8 @@ public static class DependencyInjection
         app.UseCors("SecureCorsPolicy");
         app.UseRateLimiter();
 
-        app.UseMiddleware<NetCoreTemplate.Application.Security.SecurityStampMiddleware>();
-
         app.UseAuthentication();
+        app.UseMiddleware<NetCoreTemplate.Application.Security.SecurityStampMiddleware>();
         app.UseAuthorization();
 
         if (env.IsDevelopment())

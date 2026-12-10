@@ -1,10 +1,9 @@
-using System.Linq.Expressions;
-using System.Text.Json;
-using System.Reflection;
-using Hangfire;
 using MediatR;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 using NetCoreTemplate.Application.DTOs.Common;
+using NetCoreTemplate.Application.DTOs.Settings;
+using NetCoreTemplate.Application.Services;
 using NetCoreTemplate.Domain.Entities;
 using NetCoreTemplate.Domain.Enums;
 using NetCoreTemplate.Domain.Interfaces;
@@ -17,26 +16,32 @@ public class ForgotPasswordCommandHandler : IRequestHandler<ForgotPasswordComman
     private readonly IUnitOfWork _unitOfWork;
     private readonly ITokenService _tokenService;
     private readonly IUserActivityLogger _activityLogger;
+    private readonly ClientAppSettings _clientApp;
 
-    public ForgotPasswordCommandHandler(IUnitOfWork unitOfWork, ITokenService tokenService, IUserActivityLogger activityLogger)
+    public ForgotPasswordCommandHandler(IUnitOfWork unitOfWork, ITokenService tokenService, IUserActivityLogger activityLogger, IOptions<ClientAppSettings> clientApp)
     {
         _unitOfWork = unitOfWork;
         _tokenService = tokenService;
         _activityLogger = activityLogger;
+        _clientApp = clientApp.Value;
     }
 
     public async Task<ApiResponse<bool>> Handle(ForgotPasswordCommand request, CancellationToken cancellationToken)
     {
+        // Kullanıcı aranmadan önce denetlenir ki eksik ayar, e-postanın kayıtlı olup olmadığını ele vermesin.
+        if (string.IsNullOrWhiteSpace(_clientApp.AppBaseUrl))
+            throw new InvalidOperationException("EmailSettings:AppBaseUrl is not configured");
+
         var user = await _unitOfWork.AppUsers.GetByEmailAsync(request.Email, cancellationToken);
         if (user != null)
         {
             var resetTokenRaw = _tokenService.GenerateRandomToken(48);
-            var resetToken = new AppUserRefreshToken(user.Id, resetTokenRaw, DateTime.UtcNow.AddHours(1), TokenType.ResetPassword);
+            var resetToken = new AppUserRefreshToken(user.Id, _tokenService.HashToken(resetTokenRaw), DateTime.UtcNow.AddHours(1), TokenType.ResetPassword);
 
             await _unitOfWork.AppUserRefreshTokens.AddAsync(resetToken, cancellationToken);
             await _activityLogger.LogAsync(user.Id, UserActivityType.ForgotPasswordRequested, "Password reset requested", cancellationToken: cancellationToken);
 
-            var resetLink = $"https://localhost:7000/reset-password?token={resetTokenRaw}&email={Uri.EscapeDataString(request.Email)}";
+            var resetLink = $"{_clientApp.AppBaseUrl.TrimEnd('/')}/reset-password?token={resetTokenRaw}&email={Uri.EscapeDataString(request.Email)}";
             var toEmail = request.Email;
             var subject = "Şifre Sıfırlama Talebi";
             var htmlString = $@"
@@ -50,52 +55,8 @@ public class ForgotPasswordCommandHandler : IRequestHandler<ForgotPasswordComman
 </body>
 </html>";
 
-            var payload = JsonSerializer.Serialize(new { toEmail, subject, body = htmlString });
-            var jobLog = BackgroundJobLog.Create("EmailSenderJob", payload);
-            await _unitOfWork.BackgroundJobLogs.AddAsync(jobLog, cancellationToken);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-            try
-            {
-                EnqueueEmailJob(jobLog.Id, toEmail, subject, htmlString);
-            }
-            catch
-            {
-            }
+            await QueuedEmail.SaveAndSendAsync(_unitOfWork, toEmail, subject, htmlString, cancellationToken);
         }
         return ApiResponse.Success(true, StatusCodes.Status200OK, "Şifre sıfırlama bağlantısı e-posta adresinize gönderildi (kayıtlı ise).");
-    }
-
-    private static void EnqueueEmailJob(Guid jobLogId, string toEmail, string subject, string htmlString)
-    {
-        var jobType = Type.GetType("NetCoreTemplate.Infrastructure.Jobs.EmailSenderJob, NetCoreTemplate.Infrastructure");
-        if (jobType == null) return;
-
-        var executeMethod = jobType.GetMethod("Execute", new[]
-        {
-            typeof(Guid), typeof(string), typeof(string), typeof(string), typeof(bool), typeof(CancellationToken)
-        });
-        if (executeMethod == null) return;
-
-        var param = Expression.Parameter(jobType, "j");
-        var callExpr = Expression.Call(
-            param,
-            executeMethod,
-            Expression.Constant(jobLogId, typeof(Guid)),
-            Expression.Constant(toEmail, typeof(string)),
-            Expression.Constant(subject, typeof(string)),
-            Expression.Constant(htmlString, typeof(string)),
-            Expression.Constant(true, typeof(bool)),
-            Expression.Constant(CancellationToken.None, typeof(CancellationToken))
-        );
-
-        var delegateType = typeof(Action<>).MakeGenericType(jobType);
-        var lambda = Expression.Lambda(delegateType, callExpr, param);
-
-        var enqueueMethod = typeof(BackgroundJob).GetMethods(BindingFlags.Public | BindingFlags.Static)
-            .First(m => m.Name == "Enqueue" && m.IsGenericMethodDefinition && m.GetParameters().Length == 1)
-            .MakeGenericMethod(jobType);
-
-        enqueueMethod.Invoke(null, new object[] { lambda });
     }
 }

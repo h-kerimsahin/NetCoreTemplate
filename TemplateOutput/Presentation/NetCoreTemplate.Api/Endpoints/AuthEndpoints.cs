@@ -87,6 +87,7 @@ public class AuthEndpoints : IEndpoint
                 var nf = ApiResponse.Fail(StatusCodes.Status404NotFound, "Kullanıcı bulunamadı.");
                 return Results.Json(nf, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }, statusCode: nf.StatusCode);
             }
+            uow.AppUsers.Update(usr);
             usr.RefreshSecurityStamp();
             await uow.AppUserRefreshTokens.RevokeAllTokensForUserAsync(userId);
             await uow.SaveChangesAsync();
@@ -126,7 +127,7 @@ public class AuthEndpoints : IEndpoint
             var ua = ctx.Request.Headers["User-Agent"].ToString();
             var response = await sender.Send(new VerifyTwoFactorCommand(req.EmailOrUserName, req.Code, ip, ua));
             return Results.Json(response, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }, statusCode: response.StatusCode);
-        }).AllowAnonymous().AddEndpointFilter<IdempotencyEndpointFilter>();
+        }).AllowAnonymous().AddEndpointFilter<IdempotencyEndpointFilter>().RequireRateLimiting(RateLimitingPolicy.AuthFixedWindowPolicy);
 
         group.MapPost("logout", async ([FromServices] ISender sender, ClaimsPrincipal user, HttpContext ctx) =>
         {
